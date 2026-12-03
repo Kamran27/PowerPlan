@@ -17,6 +17,7 @@ import { BlockLegend } from '../components/TimeBlockCard'
 import { matchesArea, useAreaFilter } from '../lib/area'
 import { moduleOn, useModules } from '../lib/modules'
 import PageHeader from '../components/PageHeader'
+import FrogRow from '../components/FrogRow'
 import TaskInput from '../components/TaskInput'
 import TaskList from '../components/TaskList'
 import WeekFocus from '../components/WeekFocus'
@@ -156,6 +157,7 @@ export default function Heute() {
           </p>
         )}
         <div className="grid gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+          <FrogRow tasks={list} today={today} />
           {on('ziele') && <WeekFocus week={weekStart(today)} inline />}
           {habitsLoaded && on('gewohnheiten') && <HabitsToday habits={habits!} doneByHabit={doneByHabit} today={today} inline />}
         </div>

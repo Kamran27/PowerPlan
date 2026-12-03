@@ -13,11 +13,12 @@ import Skeleton from '../components/Skeleton'
 import { AreaFilterPills } from '../components/TaskFields'
 import { matchesArea, useAreaFilter } from '../lib/area'
 
-type Filter = 'offen' | 'heute' | 'erledigt' | 'alle'
+type Filter = 'offen' | 'heute' | 'vielleicht' | 'erledigt' | 'alle'
 
 const FILTERS: { value: Filter; label: string; empty: string; test: (t: Task, today: string) => boolean }[] = [
-  { value: 'offen', label: 'Offen', empty: 'Keine offenen Aufgaben. Stark! 🎉', test: (t) => !t.done },
+  { value: 'offen', label: 'Offen', empty: 'Keine offenen Aufgaben. Stark! 🎉', test: (t) => !t.done && !t.someday },
   { value: 'heute', label: 'Heute & überfällig', empty: 'Für heute ist nichts fällig.', test: (t, today) => !t.done && !!t.dueDate && t.dueDate <= today },
+  { value: 'vielleicht', label: '💭 Vielleicht', empty: 'Nichts zurückgestellt. Wer 3× verschiebt, kann hier bewusst parken.', test: (t) => !t.done && !!t.someday },
   { value: 'erledigt', label: 'Erledigt', empty: 'Noch nichts erledigt.', test: (t) => t.done },
   { value: 'alle', label: 'Alle', empty: 'Noch keine Aufgaben. Leg oben los!', test: () => true },
 ]
@@ -33,7 +34,7 @@ export default function Aufgaben() {
 
   const active = FILTERS.find((f) => f.value === filter)!
   const visible = (tasks ?? []).filter((t) => active.test(t, today) && matchesArea(t, area)).sort(compareTasks)
-  const openCount = (tasks ?? []).filter((t) => !t.done).length
+  const openCount = (tasks ?? []).filter((t) => !t.done && !t.someday).length
 
   return (
     <div className="max-w-3xl">

@@ -1,5 +1,5 @@
 import { useModules } from '../lib/modules'
-import { LATE_MAX_DAYS, LATE_PENALTY, latePenalty } from '../lib/points'
+import { FROG_BEFORE_HOUR, FROG_POINTS, LATE_MAX_DAYS, LATE_PENALTY, latePenalty, START_MINUTES, workedDaysByTask } from '../lib/points'
 import { CalendarClock, Check, Clock, ListChecks, Pencil, Repeat as RepeatIcon, SkipForward, Timer, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -12,6 +12,7 @@ import {
   postponeTasks,
   priorityInfo,
   restoreTask,
+  setSomeday,
   saveTaskWithTime,
   type Priority,
 } from '../lib/tasks'
@@ -59,6 +60,9 @@ interface Props {
   hideGoal?: boolean
 }
 
+const decisionBtn =
+  'rounded-full bg-white px-3 py-1 text-xs font-medium ring-1 ring-slate-200 hover:ring-indigo-400 dark:bg-slate-900 dark:ring-slate-700'
+
 export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], compact = false, focusMinutes = 0, hideGoal = false }: Props) {
   const [editing, setEditing] = useState(false)
   const [editBlock, setEditBlock] = useState<TimeBlock | undefined>()
@@ -69,6 +73,23 @@ export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], c
   const focus = useFocus()
   const toggle = useToggleTask()
   const toast = useToast()
+  // Fokus-Tage dieser Aufgabe (nur nötig, wenn ein Abzug möglich ist)
+  const sessions = useLiveQuery(
+    () => (!task.done && (task.lateLog || (task.dueDate && task.dueDate < todayISO())) ? db.focusSessions.where('taskId').equals(task.id).toArray() : []),
+    [task.id, task.done, task.dueDate, !!task.lateLog],
+  )
+  const workedDays = workedDaysByTask(sessions ?? []).get(task.id)
+
+  // „Nur 10 Minuten“: kleiner Einstieg – stoppt den Abzug für heute
+  function startSmall() {
+    startFocus(task, START_MINUTES)
+    toast(`▶ Nur ${START_MINUTES} Minuten – danach darfst du aufhören. Heute gibt es dafür keinen Abzug.`)
+  }
+
+  async function someday() {
+    await setSomeday(task, true)
+    toast('💭 Auf „Vielleicht später“ gelegt – ohne Datum, ohne Abzug', { label: 'Rückgängig', onClick: () => restoreTask(task) })
+  }
 
   // Vor dem Öffnen den zugehörigen Tagesplan-Block laden, damit Beginn/Ende vorausgefüllt sind.
   async function openEditor() {
@@ -111,8 +132,13 @@ export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], c
 
   const prio = priorityInfo(task.priority)
   const due = task.dueDate ? describeDue(task.dueDate) : null
-  // Minuspunkte fürs Liegenlassen (nur offene, nur wenn Punkte eingeschaltet)
-  const penalty = !task.done && on('punkte') ? latePenalty(task, undefined, me) : 0
+  const today = todayISO()
+  const overdue = !task.done && !!task.dueDate && task.dueDate < today
+  // Minuspunkte fürs Liegenlassen (nur offene, nur wenn Punkte eingeschaltet); Tage mit ≥ 10 Min. Fokus zählen nicht
+  const penalty = !task.done && on('punkte') ? latePenalty(task, today, me, workedDays) : 0
+  const isFrog = task.frog === today && !task.done
+  // Nach dem 3. Verschieben: bewusst entscheiden statt wieder schieben
+  const needsDecision = !task.done && !task.someday && (task.postponed ?? 0) >= 3
   const goal = task.goalId && !hideGoal ? goals.find((g) => g.id === task.goalId) : undefined
   const progress = subtaskProgress(task.subtasks)
   const focusing = focus?.taskId === task.id
@@ -176,7 +202,7 @@ export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], c
         {task.notes && !task.done && (
           <span className="mt-0.5 block truncate text-sm text-slate-500 dark:text-slate-400">{task.notes}</span>
         )}
-        {(due || task.priority !== 3 || scheduledAt || goal || space || task.repeat || progress || areaOf(task) === 'arbeit' || focusMinutes > 0) && !task.done && (
+        {(due || task.priority !== 3 || scheduledAt || goal || space || task.repeat || progress || areaOf(task) === 'arbeit' || focusMinutes > 0 || isFrog || task.someday || (task.postponed ?? 0) >= 2) && !task.done && (
           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
             {areaOf(task) === 'arbeit' && (
               <span className="flex items-center gap-1 rounded-full bg-sky-50 px-1.5 font-medium text-sky-700 ring-1 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/30">
@@ -190,12 +216,38 @@ export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], c
               </span>
             )}
             {due && <span className={`font-medium ${dueColors[due.state]}`}>{due.label}</span>}
+            {isFrog && (
+              <span className="rounded-full bg-emerald-50 px-1.5 font-medium text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30" title={`Frosch des Tages – vor ${FROG_BEFORE_HOUR} Uhr erledigt gibt es +${FROG_POINTS} Punkte`}>
+                🐸 Frosch
+              </span>
+            )}
+            {(task.postponed ?? 0) >= 2 && !needsDecision && (
+              <span className="font-medium text-amber-700 dark:text-amber-400" title="So oft schon auf später verschoben">
+                🔁 {task.postponed}× verschoben
+              </span>
+            )}
+            {task.someday && <span className="text-slate-500 dark:text-slate-400">💭 Vielleicht später</span>}
             {penalty > 0 && (
               <span
                 className="rounded-full bg-rose-50 px-1.5 font-medium text-rose-700 ring-1 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30"
                 title={`Liegengeblieben: −${LATE_PENALTY[task.priority]} Punkte pro Tag (höchstens ${LATE_MAX_DAYS} Tage). Erledigen oder neu planen stoppt den Abzug.`}
               >
                 −{penalty} Pkt.
+              </span>
+            )}
+            {overdue && !focusing && !needsDecision && (
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  startSmall()
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && (e.stopPropagation(), startSmall())}
+                className="rounded-full bg-amber-500 px-2 font-semibold text-white hover:bg-amber-600"
+                title={`Einfach anfangen: ${START_MINUTES} Minuten Fokus. Stoppt den Abzug für heute.`}
+              >
+                ▶ Nur {START_MINUTES} Min.
               </span>
             )}
             {focusMinutes > 0 && (
@@ -329,6 +381,32 @@ export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], c
       </button>
       </div>
       </div>
+      {needsDecision && !editing && (
+        <div className="mx-2 mb-2 rounded-xl bg-amber-50 p-2.5 text-sm ring-1 ring-amber-200 dark:bg-amber-500/10 dark:ring-amber-500/30">
+          <p className="font-medium text-amber-900 dark:text-amber-200">🔁 Schon {task.postponed}× verschoben – was jetzt?</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button onClick={startSmall} className="rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-600">
+              ▶ Nur {START_MINUTES} Min. anfangen
+            </button>
+            <button onClick={() => setChecklistOpen(true)} className={decisionBtn} title="In kleine Schritte zerlegen – der erste höchstens 15 Minuten">
+              ✂️ Zerlegen
+            </button>
+            <button onClick={openEditor} className={decisionBtn} title="Fest mit Uhrzeit einplanen oder an jemanden abgeben">
+              📅 Fest einplanen / abgeben
+            </button>
+            <button onClick={someday} className={decisionBtn} title="Bewusst zurückstellen – ohne Datum und ohne Abzug">
+              💭 Vielleicht später
+            </button>
+          </div>
+        </div>
+      )}
+      {task.someday && !task.done && (
+        <div className="mx-2 mb-2">
+          <button onClick={() => setSomeday(task, false)} className={decisionBtn}>
+            ↩ Wieder aufnehmen
+          </button>
+        </div>
+      )}
       {checklistOpen && !task.done && <Checklist task={task} />}
       {isMobile && (
         <BottomSheet open={editing} onClose={() => setEditing(false)} title="Aufgabe bearbeiten">

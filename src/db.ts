@@ -55,6 +55,14 @@ export interface Task {
   kudos?: string[]
   /** Lebensbereich: Arbeit oder privat (fehlt = privat) */
   area?: 'arbeit' | 'privat'
+  /** Gesicherter Abzug fürs Liegenlassen (bleibt beim Verschieben erhalten): Tag → Minuspunkte */
+  lateLog?: Record<string, number>
+  /** Wie oft die fällige/überfällige Aufgabe auf später verschoben wurde */
+  postponed?: number
+  /** „Vielleicht später“: bewusst zurückgestellt – kein Datum, kein Abzug, nicht in den Listen */
+  someday?: boolean
+  /** 🐸 Frosch des Tages (Datum JJJJ-MM-TT): die eine unangenehme Aufgabe, die zuerst drankommt */
+  frog?: string
 }
 
 /** Ein Punkt der Checkliste in einer Aufgabe. */

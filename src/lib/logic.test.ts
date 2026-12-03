@@ -274,3 +274,32 @@ describe('Ziel: Dauer der Unteraufgaben', async () => {
     expect(goalTime(tasks, blocks, sessions)).toEqual({ planned: 180, plannedOpen: 120, invested: 75 })
   })
 })
+
+describe('Anti-Aufschieben', async () => {
+  const { latePenalty, lateEntries, workedDaysByTask, frogDone, pointsByDay, FROG_POINTS } = await import('./points')
+  const t = (x: Partial<Task>) => ({ id: 'a', title: 'A', done: false, priority: 2, createdAt: '2026-11-01', ...x }) as Task
+  it('gesicherter Abzug bleibt nach dem Verschieben, Tage zählen nur einmal', () => {
+    // war fällig am 1.12., am 3.12. auf den 10.12. verschoben: 2. und 3.12. gesichert
+    const moved = t({ dueDate: '2026-12-10', lateLog: { '2026-12-02': 2, '2026-12-03': 2 } })
+    expect(latePenalty(moved, '2026-12-05')).toBe(4)
+    // wieder überfällig ab dem 11.12.
+    expect(latePenalty(moved, '2026-12-12')).toBe(8)
+    // doppelte Tage (Log + aktuell) zählen nur einmal
+    expect(lateEntries(t({ dueDate: '2026-12-01', lateLog: { '2026-12-02': 2 } }), '2026-12-03').size).toBe(2)
+  })
+  it('„Nur 10 Minuten“: ein Tag mit ≥ 10 Min. Fokus kostet nichts', () => {
+    const worked = workedDaysByTask([{ taskId: 'a', date: '2026-12-03', minutes: 6 }, { taskId: 'a', date: '2026-12-03', minutes: 5 }, { taskId: 'a', date: '2026-12-02', minutes: 5 }])
+    expect([...(worked.get('a') ?? [])]).toEqual(['2026-12-03'])
+    expect(latePenalty(t({ dueDate: '2026-12-01' }), '2026-12-03', undefined, worked.get('a'))).toBe(2)
+  })
+  it('„Vielleicht später“ kostet nichts', () => {
+    expect(latePenalty(t({ dueDate: '2026-12-01', someday: true }), '2026-12-03')).toBe(0)
+  })
+  it('Frosch vor 12 Uhr = Bonus, danach nicht', () => {
+    const early = t({ frog: '2026-12-03', done: true, doneAt: new Date(2026, 11, 3, 10, 30).toISOString() })
+    const late = t({ frog: '2026-12-03', done: true, doneAt: new Date(2026, 11, 3, 14, 0).toISOString() })
+    expect(frogDone(early)).toBe(true)
+    expect(frogDone(late)).toBe(false)
+    expect(pointsByDay({ tasks: [early], today: '2026-12-03' }).get('2026-12-03')).toBe(20 + FROG_POINTS)
+  })
+})

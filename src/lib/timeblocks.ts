@@ -63,7 +63,7 @@ export async function scheduleTaskToday(task: Task) {
     start: fromMinutes(start),
     undo: async () => {
       await deleteBlock(blockId)
-      if (dueChanged) await updateTask(task.id, { dueDate: prevDue })
+      if (dueChanged) await updateTask(task.id, { dueDate: prevDue }, { track: false })
     },
   }
 }

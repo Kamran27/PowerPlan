@@ -3,6 +3,7 @@ import { todayISO } from './date'
 import { nextDueDate, type Repeat } from './repeat'
 import { nextInRotation } from './spaces'
 import { resolveEnd } from './time'
+import { lateEntries, workedDaysByTask } from './points'
 
 export type Priority = Task['priority']
 
@@ -132,12 +133,14 @@ export async function toggleTask(task: Task): Promise<{ nextDue?: string; nextAs
  */
 export async function postponeTasks(tasks: Task[], toDate: string): Promise<() => Promise<void>> {
   const today = todayISO()
-  const before: { id: string; dueDate?: string }[] = []
+  const before: { id: string; dueDate?: string; lateLog?: Task['lateLog']; postponed?: number }[] = []
   const movedBlocks: { id: string; date: string }[] = []
+  const extras = new Map<string, Partial<Task>>()
+  for (const t of tasks) extras.set(t.id, await dueChangeExtras(t, toDate, today))
   await db.transaction('rw', db.tasks, db.timeBlocks, async () => {
     for (const t of tasks) {
-      before.push({ id: t.id, dueDate: t.dueDate })
-      await db.tasks.update(t.id, { dueDate: toDate })
+      before.push({ id: t.id, dueDate: t.dueDate, lateLog: t.lateLog, postponed: t.postponed })
+      await db.tasks.update(t.id, { dueDate: toDate, ...extras.get(t.id) })
       const blocks = await db.timeBlocks.where('taskId').equals(t.id).toArray()
       for (const b of blocks.filter((b) => b.date === t.dueDate || b.date === today)) {
         movedBlocks.push({ id: b.id, date: b.date })
@@ -147,14 +150,61 @@ export async function postponeTasks(tasks: Task[], toDate: string): Promise<() =
   })
   return async () => {
     await db.transaction('rw', db.tasks, db.timeBlocks, async () => {
-      for (const b of before) await db.tasks.update(b.id, { dueDate: b.dueDate })
+      for (const b of before) await db.tasks.update(b.id, { dueDate: b.dueDate, lateLog: b.lateLog, postponed: b.postponed })
       for (const b of movedBlocks) await db.timeBlocks.update(b.id, { date: b.date })
     })
   }
 }
 
-export async function updateTask(id: string, changes: Partial<Omit<Task, 'id'>>) {
+/**
+ * Beim Ändern des Fälligkeitsdatums: bisherigen Abzug sichern (er bleibt, auch wenn das neue Datum
+ * in der Zukunft liegt) und mitzählen, wie oft eine fällige Aufgabe auf später geschoben wurde.
+ */
+export async function dueChangeExtras(task: Task, newDue: string | undefined, today = todayISO()): Promise<Partial<Task>> {
+  if (task.done || newDue === task.dueDate || !task.dueDate) return {}
+  const out: Partial<Task> = {}
+  const old = task.dueDate
+  if (old < today) {
+    const sessions = await db.focusSessions.where('taskId').equals(task.id).toArray()
+    const entries = lateEntries(task, today, task.assignee, workedDaysByTask(sessions).get(task.id))
+    if (entries.size) out.lateLog = Object.fromEntries(entries)
+  }
+  // Fällig oder überfällig und nach hinten geschoben (oder Datum entfernt) = verschoben
+  if (old <= today && (!newDue || newDue > old)) out.postponed = (task.postponed ?? 0) + 1
+  // Frosch verschoben = nicht gegessen: Markierung weg
+  if (task.frog && (!newDue || newDue > task.frog)) out.frog = undefined
+  return out
+}
+
+/** Aufgabe ändern. Ändert sich das Datum, werden Abzug und Verschiebe-Zähler mitgeführt (track: false = nicht, z. B. bei „Rückgängig“). */
+export async function updateTask(id: string, changes: Partial<Omit<Task, 'id'>>, opts: { track?: boolean } = {}) {
+  if ('dueDate' in changes && opts.track !== false) {
+    const task = await db.tasks.get(id)
+    if (task) changes = { ...changes, ...(await dueChangeExtras(task, changes.dueDate)) }
+  }
   await db.tasks.update(id, changes)
+}
+
+/** 💭 Vielleicht später: ohne Datum zurückstellen (bisheriger Abzug bleibt), oder wieder aktivieren */
+export async function setSomeday(task: Task, on: boolean) {
+  if (on) {
+    const extras = await dueChangeExtras(task, undefined)
+    delete extras.postponed // bewusst entschieden – zählt nicht als Verschieben
+    await db.tasks.update(task.id, { ...extras, someday: true, dueDate: undefined, frog: undefined })
+    const blocks = await db.timeBlocks.where('taskId').equals(task.id).filter((b) => b.date >= todayISO()).toArray()
+    await db.timeBlocks.bulkDelete(blocks.map((b) => b.id))
+  } else {
+    await db.tasks.update(task.id, { someday: undefined, postponed: 0 })
+  }
+}
+
+/** 🐸 Frosch des Tages setzen (es gibt nur einen pro Tag) oder entfernen */
+export async function setFrog(task: Task | undefined, date = todayISO()) {
+  await db.transaction('rw', db.tasks, async () => {
+    const old = await db.tasks.filter((t) => t.frog === date && !t.done).toArray()
+    for (const t of old) await db.tasks.update(t.id, { frog: undefined })
+    if (task) await db.tasks.update(task.id, { frog: date, ...(task.dueDate && task.dueDate <= date ? {} : { dueDate: date }) })
+  })
 }
 
 export async function deleteTask(id: string) {
@@ -170,6 +220,9 @@ export async function restoreTask(task: Task) {
 export function compareTasks(a: Task, b: Task, times?: Map<string, string>): number {
   if (a.done !== b.done) return a.done ? 1 : -1
   if (a.done && b.done) return (b.doneAt ?? '').localeCompare(a.doneAt ?? '')
+  // 🐸 Frosch des Tages immer ganz oben
+  const today = todayISO()
+  if ((a.frog === today) !== (b.frog === today)) return a.frog === today ? -1 : 1
   const ad = a.dueDate ?? '9999-12-31'
   const bd = b.dueDate ?? '9999-12-31'
   if (ad !== bd) return ad.localeCompare(bd)
@@ -207,8 +260,9 @@ export async function saveTaskWithTime(
   block?: TimeBlock,
 ) {
   const dueDate = changes.dueDate || (time.start || changes.repeat ? todayISO() : undefined)
+  const extras = await dueChangeExtras(task, dueDate)
   await db.transaction('rw', db.tasks, db.timeBlocks, async () => {
-    await db.tasks.update(task.id, { ...changes, dueDate })
+    await db.tasks.update(task.id, { ...changes, dueDate, ...extras })
     if (time.start && dueDate) {
       const data = { date: dueDate, start: time.start, end: resolveEnd(time.start, time.end), title: changes.title, taskId: task.id }
       if (block) await db.timeBlocks.update(block.id, data)

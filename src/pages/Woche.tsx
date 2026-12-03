@@ -73,7 +73,7 @@ export default function Woche() {
         if (dueByDay.has(day) && (!t.done || t.dueDate === day)) dueByDay.get(day)!.push(t)
       }
       // „Noch nicht eingeplant“: offen, diese Woche ohne Block, fällig bis Wochenende oder ohne Datum
-      if (!t.done && !plannedThisWeek.has(t.id) && (!t.dueDate || t.dueDate <= sunday)) unplanned.push(t)
+      if (!t.done && !t.someday && !plannedThisWeek.has(t.id) && (!t.dueDate || t.dueDate <= sunday)) unplanned.push(t)
     }
     for (const list of dueByDay.values()) list.sort(compareTasks)
     unplanned.sort(compareTasks)
