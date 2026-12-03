@@ -137,3 +137,20 @@ body {
   .cat-tail, .cat-tail-hang, .cat-legs-a path, .cat-legs-b path, .cat-walker > svg { animation: none; }
   .cat-walker { display: none; }
 }
+
+/* Handy: Eingabefelder mindestens 16 px – gut lesbar, und iPhone zoomt beim Antippen nicht mehr hinein */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Einspaltige Raster dürfen schmaler werden als ihr Inhalt (sonst schieben lange Felder die Seite am Handy über den Rand).
+   In @layer base: grid-cols-… / sm:grid-cols-… aus den Klassen gelten weiterhin vorrangig. */
+@layer base {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

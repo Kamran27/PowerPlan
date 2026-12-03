@@ -240,17 +240,17 @@ export default function Bereich() {
             {space.createdByEmail && (
               <li className="flex items-center gap-2">
                 <Avatar email={space.createdByEmail} me={me} />
-                <span className="truncate">{space.createdByEmail === me ? `Ich (${me})` : space.createdByEmail}</span>
+                <span className="min-w-0 truncate">{space.createdByEmail === me ? `Ich (${me})` : space.createdByEmail}</span>
                 <span aria-hidden>👑</span>
-                <span className="ml-auto text-xs text-slate-500">Ersteller</span>
+                <span className="ml-auto shrink-0 text-xs text-slate-500">Ersteller</span>
               </li>
             )}
             {members.map((m) => (
               <li key={m.id} className="flex items-center gap-2">
                 <Avatar email={m.email} me={me} />
-                <span className="truncate">{m.email === me ? `Ich (${me})` : m.email}</span>
+                <span className="min-w-0 truncate">{m.email === me ? `Ich (${me})` : m.email}</span>
                 <span aria-hidden>{m.accepted ? '✅' : m.rejected ? '🚫' : '⏳'}</span>
-                <span className="ml-auto text-xs text-slate-500">{m.accepted ? 'dabei' : m.rejected ? 'abgelehnt' : 'eingeladen'}</span>
+                <span className="ml-auto shrink-0 text-xs text-slate-500">{m.accepted ? 'dabei' : m.rejected ? 'abgelehnt' : 'eingeladen'}</span>
                 {isOwner && m.email !== me && (
                   <button
                     onClick={() => removeMember(m.id)}
@@ -337,7 +337,7 @@ function SpaceHeader({ space, people, me, isOwner }: { space: Space; people: str
       <form onSubmit={save} className="mt-2 grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
         <div className="flex gap-2">
           <input value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={8} aria-label="Symbol" className={`${softField} !w-12 text-center`} />
-          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Name" className={`${softField} min-w-0 flex-1`} />
+          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Name" className={`${softField} min-w-0 flex-[1_1_10rem]`} />
         </div>
         <div>
           <p className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">Art des Bereichs</p>

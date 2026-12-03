@@ -25,10 +25,12 @@ interface Props {
   onAdded?: (title: string) => void
   /** Vorauswahl Privat/Arbeit (z. B. aus dem Filter der Seite); sonst die zuletzt gewählte */
   defaultArea?: Area
+  /** Neue Aufgaben gehören zu diesem Monatsziel (Ziele-Seite) */
+  goalId?: string
 }
 
 /** Schnelleingabe für neue Aufgaben: Titel, Priorität, Datum und Uhrzeit (Beginn – Ende) – optional mit Zuständigkeit. */
-export default function TaskInput({ defaultDueDate, space, people = [], autoFocus, onAdded, defaultArea }: Props) {
+export default function TaskInput({ defaultDueDate, space, people = [], autoFocus, onAdded, defaultArea, goalId }: Props) {
   const [title, setTitle] = useState('')
   const [priority, setPriority] = useState<Priority>(2)
   const [dueDate, setDueDate] = useState(defaultDueDate ?? '')
@@ -84,6 +86,7 @@ export default function TaskInput({ defaultDueDate, space, people = [], autoFocu
       end: p?.start ? p.end : end,
       repeat: finalRepeat,
       ...(space ? {} : { area }),
+      ...(goalId ? { goalId } : {}),
       ...(space ? { spaceId: space.id, realmId: space.realmId, assignee: finalAssignee || undefined, rotation } : {}),
     })
     onAdded?.(p ? p.title : title.trim())

@@ -219,7 +219,7 @@ function RecipeEditor({ space, recipe, onDone }: { space: Space; recipe?: Recipe
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Name, z. B. Lasagne"
           aria-label="Name des Rezepts"
-          className={`${field} min-w-0 flex-1 px-3 py-2`}
+          className={`${field} min-w-0 flex-[1_1_12rem] px-3 py-2`}
         />
         <label className="flex items-center gap-1 text-sm">
           für

@@ -150,7 +150,7 @@ function AddMealForm({ space, date, recipes, onDone }: { space: Space; date: str
           if (r) setServings(r.servings)
         }}
         aria-label="Gericht"
-        className={`${field} px-2 py-1.5`}
+        className={`${field} min-w-0 max-w-full flex-[1_1_12rem] px-2 py-2`}
       >
         {recipes.map((r) => (
           <option key={r.id} value={r.id}>
@@ -166,7 +166,7 @@ function AddMealForm({ space, date, recipes, onDone }: { space: Space; date: str
           onChange={(e) => setTitle(e.target.value)}
           placeholder="z. B. Pizza bestellen"
           aria-label="Gericht"
-          className={`${field} min-w-0 flex-1 px-2 py-1.5`}
+          className={`${field} min-w-0 flex-[2_1_12rem] px-2 py-2`}
         />
       )}
       <label className="flex items-center gap-1 text-sm">

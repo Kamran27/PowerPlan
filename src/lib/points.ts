@@ -19,6 +19,31 @@ export function taskPoints(task: Task): number {
   return POINTS_BY_PRIORITY[task.priority]
 }
 
+/*
+ * Abzug für Liegenlassen: Für jeden Tag, an dem eine Aufgabe überfällig ist, gibt es Minuspunkte
+ * (hoch −3, mittel −2, niedrig −1), höchstens 7 Tage lang pro Aufgabe. Wer die Aufgabe erledigt oder
+ * bewusst neu plant (anderes Datum), stoppt den Abzug – entscheiden statt liegen lassen.
+ * Gemeinsame Aufgaben zählen nur für die zuständige Person.
+ */
+export const LATE_PENALTY: Record<Task['priority'], number> = { 1: 3, 2: 2, 3: 1 }
+export const LATE_MAX_DAYS = 7
+
+/** Tage, an denen die Aufgabe überfällig war (ab dem Tag nach der Fälligkeit, bis gestern vor dem Erledigen bzw. bis heute). */
+export function lateDays(t: Task, today = todayISO(), me?: string): string[] {
+  if (!t.dueDate || t.dueDate >= today) return []
+  if (t.spaceId && (!me || t.assignee !== me)) return []
+  const done = doneDate(t)
+  const last = done ? addDays(done, -1) : today
+  const days: string[] = []
+  for (let d = addDays(t.dueDate, 1); d <= last && days.length < LATE_MAX_DAYS; d = addDays(d, 1)) days.push(d)
+  return days
+}
+
+/** Minuspunkte einer Aufgabe insgesamt (als positive Zahl) */
+export function latePenalty(t: Task, today = todayISO(), me?: string): number {
+  return lateDays(t, today, me).length * LATE_PENALTY[t.priority]
+}
+
 /** Lokales Erledigt-Datum einer Aufgabe, oder undefined. */
 function doneDate(t: Task): string | undefined {
   return t.done && t.doneAt ? localDateOf(t.doneAt) : undefined
@@ -34,18 +59,22 @@ export interface PointSources {
   goals?: Goal[]
   sessions?: FocusSession[]
   reviews?: WeekReview[]
+  /** Heute (für den Abzug bei überfälligen Aufgaben) */
+  today?: string
 }
 
 /**
  * Punkte pro Tag (Datum → Summe):
  * Aufgaben 30/20/10 · Gewohnheit 10 · Wochenfokus 25 · Monatsziel erreicht 100 · Fokus-Sitzung 25 Min. = 10 · Wochenrückblick 25.
  */
-export function pointsByDay({ tasks, me, habitChecks = [], focus = [], goals = [], sessions = [], reviews = [] }: PointSources): Map<string, number> {
+export function pointsByDay({ tasks, me, habitChecks = [], focus = [], goals = [], sessions = [], reviews = [], today = todayISO() }: PointSources): Map<string, number> {
   const map = new Map<string, number>()
   const add = (date: string, pts: number) => map.set(date, (map.get(date) ?? 0) + pts)
   for (const t of tasks) {
     const d = doneDate(t)
     if (d && pointsForMe(t, me)) add(d, taskPoints(t))
+    // Abzug für jeden überfälligen Tag
+    for (const day of lateDays(t, today, me)) add(day, -LATE_PENALTY[t.priority])
   }
   for (const c of habitChecks) add(c.date, HABIT_POINTS)
   for (const f of focus) if (f.doneAt) add(localDateOf(f.doneAt), FOCUS_POINTS)

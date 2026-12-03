@@ -232,3 +232,45 @@ describe('Fokus: Pause, Restzeit, Gesamtzeit, Sortierung', async () => {
     expect(sorted.map((x) => x.id)).toEqual(['old', 'b', 'c', 'a', 'none'])
   })
 })
+
+describe('Abzug für überfällige Aufgaben', async () => {
+  const { lateDays, latePenalty, pointsByDay } = await import('./points')
+  const t = (x: Partial<Task>) => ({ id: 'a', title: 'A', done: false, priority: 2, createdAt: '2026-11-01', ...x }) as Task
+  it('pro Tag ab dem Tag nach der Fälligkeit, nach Priorität', () => {
+    expect(lateDays(t({ dueDate: '2026-12-01' }), '2026-12-03')).toEqual(['2026-12-02', '2026-12-03'])
+    expect(latePenalty(t({ dueDate: '2026-12-01' }), '2026-12-03')).toBe(4)
+    expect(latePenalty(t({ dueDate: '2026-12-01', priority: 1 }), '2026-12-03')).toBe(6)
+    expect(latePenalty(t({ dueDate: '2026-12-03' }), '2026-12-03')).toBe(0)
+  })
+  it('höchstens 7 Tage', () => {
+    expect(latePenalty(t({ dueDate: '2026-11-01', priority: 3 }), '2026-12-03')).toBe(7)
+  })
+  it('verspätet erledigt: Abzug bis zum Vortag, danach Schluss', () => {
+    const done = t({ dueDate: '2026-12-01', done: true, doneAt: '2026-12-04T10:00:00' })
+    expect(lateDays(done, '2026-12-10')).toEqual(['2026-12-02', '2026-12-03'])
+    const map = pointsByDay({ tasks: [done], today: '2026-12-10' })
+    expect(map.get('2026-12-02')).toBe(-2)
+    expect(map.get('2026-12-04')).toBe(20)
+  })
+  it('gemeinsame Aufgaben nur für die zuständige Person', () => {
+    const shared = t({ dueDate: '2026-12-01', spaceId: 's', assignee: 'ich@x.de' })
+    expect(latePenalty(shared, '2026-12-03', 'ich@x.de')).toBe(4)
+    expect(latePenalty(shared, '2026-12-03', 'du@x.de')).toBe(0)
+    expect(latePenalty({ ...shared, assignee: undefined } as Task, '2026-12-03', 'ich@x.de')).toBe(0)
+  })
+})
+
+describe('Ziel: Dauer der Unteraufgaben', async () => {
+  const { goalTime } = await import('./goalTime')
+  it('Summe der Blöcke, davon offen, und investierte Fokuszeit', () => {
+    const tasks = [{ id: 'a', done: false }, { id: 'b', done: true }]
+    const blocks = [
+      { taskId: 'a', start: '09:00', end: '10:30' },
+      { taskId: 'a', start: '14:00', end: '14:30' },
+      { taskId: 'b', start: '11:00', end: '12:00' },
+      { taskId: 'x', start: '08:00', end: '09:00' },
+    ]
+    const sessions = [{ taskId: 'a', minutes: 45 }, { taskId: 'b', minutes: 30 }, { taskId: 'x', minutes: 99 }]
+    expect(goalTime(tasks, blocks, sessions)).toEqual({ planned: 180, plannedOpen: 120, invested: 75 })
+  })
+})

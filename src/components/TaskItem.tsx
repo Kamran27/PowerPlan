@@ -1,3 +1,5 @@
+import { useModules } from '../lib/modules'
+import { LATE_MAX_DAYS, LATE_PENALTY, latePenalty } from '../lib/points'
 import { CalendarClock, Check, Clock, ListChecks, Pencil, Repeat as RepeatIcon, SkipForward, Timer, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -53,13 +55,16 @@ interface Props {
   compact?: boolean
   /** Insgesamt investierte Fokuszeit in Minuten */
   focusMinutes?: number
+  /** 🎯-Hinweis weglassen (z. B. in der Ziel-Karte selbst) */
+  hideGoal?: boolean
 }
 
-export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], compact = false, focusMinutes = 0 }: Props) {
+export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], compact = false, focusMinutes = 0, hideGoal = false }: Props) {
   const [editing, setEditing] = useState(false)
   const [editBlock, setEditBlock] = useState<TimeBlock | undefined>()
   const [checklistOpen, setChecklistOpen] = useState(false)
   const me = useMyEmail()
+  const on = useModules()
   const isMobile = useIsMobile()
   const focus = useFocus()
   const toggle = useToggleTask()
@@ -106,7 +111,9 @@ export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], c
 
   const prio = priorityInfo(task.priority)
   const due = task.dueDate ? describeDue(task.dueDate) : null
-  const goal = task.goalId ? goals.find((g) => g.id === task.goalId) : undefined
+  // Minuspunkte fürs Liegenlassen (nur offene, nur wenn Punkte eingeschaltet)
+  const penalty = !task.done && on('punkte') ? latePenalty(task, undefined, me) : 0
+  const goal = task.goalId && !hideGoal ? goals.find((g) => g.id === task.goalId) : undefined
   const progress = subtaskProgress(task.subtasks)
   const focusing = focus?.taskId === task.id
 
@@ -183,6 +190,14 @@ export default function TaskItem({ task, scheduledAt, goals = [], spaces = [], c
               </span>
             )}
             {due && <span className={`font-medium ${dueColors[due.state]}`}>{due.label}</span>}
+            {penalty > 0 && (
+              <span
+                className="rounded-full bg-rose-50 px-1.5 font-medium text-rose-700 ring-1 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30"
+                title={`Liegengeblieben: −${LATE_PENALTY[task.priority]} Punkte pro Tag (höchstens ${LATE_MAX_DAYS} Tage). Erledigen oder neu planen stoppt den Abzug.`}
+              >
+                −{penalty} Pkt.
+              </span>
+            )}
             {focusMinutes > 0 && (
               <span className="flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400" title="Insgesamt investierte Fokuszeit">
                 ⏱️ {formatDuration(focusMinutes)}

@@ -66,6 +66,18 @@ function write(v: RunningFocus | null) {
     /* ohne Speicher läuft der Timer nur bis zum Neuladen */
   }
   listeners.forEach((l) => l())
+  // Push-Erinnerung fürs Fokus-Ende neu melden (kommt auch, wenn der Tab im Hintergrund ist)
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('powerplan-reminders-changed'))
+}
+
+/** Der laufende Fokus, ohne React (z. B. für Push-Erinnerungen) */
+export function currentFocus(): RunningFocus | null {
+  return read()
+}
+
+/** Zeitpunkt (ms), an dem der laufende Fokus endet – undefined bei Pause */
+export function focusEndsAt(f: RunningFocus): number | undefined {
+  return f.pausedAt ? undefined : f.startedAt + f.minutes * 60_000 + (f.pausedMs ?? 0)
 }
 
 /** Der laufende Fokus (oder null) – aktualisiert sich in allen Komponenten. */

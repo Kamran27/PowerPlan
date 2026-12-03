@@ -12,9 +12,11 @@ interface Props {
   scheduled?: Map<string, string>
   /** Schmale Spalte: Knöpfe nur beim Darüberfahren */
   compact?: boolean
+  /** 🎯-Hinweis an den Aufgaben weglassen (Ziel-Karte) */
+  hideGoal?: boolean
 }
 
-export default function TaskList({ tasks, empty, scheduled, compact }: Props) {
+export default function TaskList({ tasks, empty, scheduled, compact, hideGoal }: Props) {
   // Ziele einmal pro Liste laden (für 🎯-Hinweis und Auswahl im Bearbeiten-Dialog).
   const goals = useLiveQuery(() => db.goals.toArray(), []) ?? []
   // Gemeinsame Bereiche (für 👥-Hinweis und Zuweisung)
@@ -35,7 +37,7 @@ export default function TaskList({ tasks, empty, scheduled, compact }: Props) {
     <ul className="divide-y divide-slate-100 overflow-visible rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:divide-slate-800/70 dark:bg-slate-900 dark:ring-slate-800">
       {/* Immer nach Datum (und Uhrzeit im Tagesplan) sortiert */}
       {[...tasks].sort((a, b) => compareTasks(a, b, scheduled)).map((t) => (
-        <TaskItem key={t.id} task={t} scheduledAt={scheduled?.get(t.id)} goals={goals} spaces={spaces} compact={compact} focusMinutes={focusTotals.get(t.id)} />
+        <TaskItem key={t.id} task={t} scheduledAt={scheduled?.get(t.id)} goals={goals} spaces={spaces} compact={compact} focusMinutes={focusTotals.get(t.id)} hideGoal={hideGoal} />
       ))}
     </ul>
   )

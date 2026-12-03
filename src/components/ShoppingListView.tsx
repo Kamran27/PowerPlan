@@ -191,16 +191,16 @@ function ShoppingRow({ item, plain, highlight }: { item: ShoppingItem; plain?: b
     return (
       <li>
         <form onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && setEditing(false)} className="flex flex-wrap gap-2 py-1">
-          <input value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Menge" className={`${field} w-20 px-2 py-1`} />
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="Artikel" className={`${field} min-w-0 flex-1 px-2 py-1`} />
-          {!plain && <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Abteilung" className={`${field} px-2 py-1`}>
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="Artikel" className={`${field} min-w-0 basis-full px-2 py-2 sm:flex-[2_1_12rem] sm:basis-auto`} />
+          <input value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Menge" aria-label="Menge" className={`${field} w-24 px-2 py-2`} />
+          {!plain && <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Abteilung" className={`${field} min-w-0 flex-1 px-2 py-2`}>
             {CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.emoji} {c.label}
               </option>
             ))}
           </select>}
-          <button className="rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white">OK</button>
+          <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">OK</button>
         </form>
       </li>
     )

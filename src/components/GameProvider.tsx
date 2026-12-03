@@ -45,6 +45,7 @@ export default function GameProvider({ children }: { children: ReactNode }) {
     const byDay = pointsByDay({ tasks: tasks ?? [], me, habitChecks: data.habitChecks, focus: data.focus, goals: data.goals, sessions: data.sessions, reviews: data.reviews })
     let total = 0
     for (const p of byDay.values()) total += p
+    total = Math.max(0, total) // Abzüge können nie unter 0 drücken
     return { loaded, me, data, byDay, total, level: levelInfo(total), badges: computeBadges(data, total, todayISO()) }
   }, [loaded, me, tasks, habits, habitChecks, focus, goals, dayLogs, timeBlocks, sessions, reviews])
 

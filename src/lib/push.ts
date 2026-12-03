@@ -1,6 +1,7 @@
 import { db } from '../db'
 import { addDays, todayISO } from './date'
 import { ensurePermission, getReminderSettings } from './reminders'
+import { currentFocus, focusEndsAt } from './focus'
 import { readStore, writeStore } from './storage'
 
 /*
@@ -80,6 +81,12 @@ export async function buildReminders(now = Date.now()): Promise<PushReminder[]> 
       title: `${leadMinutes ? `In ${leadMinutes} Min.` : 'Jetzt'}: ${title}`,
       body: `${b.start}–${b.end} Uhr`,
     })
+  }
+  // Ende des laufenden Fokus-Timers (gleiches Kennzeichen wie die Meldung der offenen App → nicht doppelt)
+  const f = currentFocus()
+  const end = f && focusEndsAt(f)
+  if (f && end && end > now) {
+    out.push({ at: end, tag: 'powerplan-focus', title: '⏱️ Fokus geschafft', body: `${f.title} – Zeit für eine kurze Pause.` })
   }
   return out.sort((a, b) => a.at - b.at)
 }

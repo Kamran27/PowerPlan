@@ -1,5 +1,6 @@
 import { plusPoints } from '../lib/modules'
 import { useEffect, useState } from 'react'
+import { showNotification } from '../lib/reminders'
 import { Pause, Play } from 'lucide-react'
 import { completeFocus, FOCUS_MAX, FOCUS_PRESETS, formatClock, formatDuration, remainingMs, setDefaultMinutes, setFocusMinutes, stopFocus, togglePause, useFocus, workedMs } from '../lib/focus'
 import { useTaskFocusTotal } from '../lib/focusTotals'
@@ -29,6 +30,15 @@ export default function FocusBar() {
   }, [focus])
 
   const left = focus ? remainingMs(focus, now) : 0
+
+  // Genau zum Ende einmal aufwachen (Hintergrund-Tabs drosseln den Sekundentakt stark)
+  useEffect(() => {
+    if (!focus || focus.pausedAt) return
+    const ms = remainingMs(focus, Date.now())
+    if (ms <= 0) return
+    const id = window.setTimeout(() => setNow(Date.now()), ms + 250)
+    return () => window.clearTimeout(id)
+  }, [focus])
   const totalBefore = useTaskFocusTotal(focus?.taskId)
 
   // Zeit abgelaufen (auch wenn die App zwischendurch zu war)
@@ -36,13 +46,8 @@ export default function FocusBar() {
     if (!focus || left > 0 || focus.pausedAt) return
     completeFocus(focus).then(() => {
       toast(`⏱️ ${focus.minutes} Minuten Fokus geschafft${plusPoints(sessionPoints(focus.minutes), ' – ')}! Kurz Pause machen.`)
-      try {
-        if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification('⏱️ Fokus geschafft', { body: `${focus.title} – Zeit für eine kurze Pause.`, tag: 'powerplan-focus' })
-        }
-      } catch {
-        /* Benachrichtigungen nicht möglich */
-      }
+      // Über den Service Worker – klappt auch, wenn der Tab im Hintergrund liegt
+      void showNotification('⏱️ Fokus geschafft', `${focus.title} – Zeit für eine kurze Pause.`, 'powerplan-focus').catch(() => {})
     })
   }, [focus, left, toast])
 

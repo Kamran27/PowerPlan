@@ -1,21 +1,25 @@
+import { useScheduledTimes } from '../lib/useDayBlocks'
+import { todayISO } from '../lib/date'
 import { plusPoints } from '../lib/modules'
 import { useState, type FormEvent } from 'react'
 import type { Goal, Task } from '../db'
 import { deleteGoal, GOAL_POINTS, goalProgress, toggleGoalAchieved, updateGoal } from '../lib/goals'
-import { addTask } from '../lib/tasks'
+import TaskList from './TaskList'
+import TaskInput from './TaskInput'
+import { formatDuration } from '../lib/focus'
+import { useGoalTime } from '../lib/goalTime'
 import { useToast } from './Toast'
-import { useToggleTask } from './useToggleTask'
 
 /** Ein Monatsziel mit Fortschritt aus verknüpften Aufgaben. */
 export default function GoalCard({ goal, tasks }: { goal: Goal; tasks: Task[] }) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(goal.title)
-  const [newTask, setNewTask] = useState('')
   const toast = useToast()
-  const toggleTask = useToggleTask()
   const { linked, done, total, pct } = goalProgress(goal.id, tasks)
   const achieved = !!goal.achievedAt
   const open = linked.filter((t) => !t.done)
+  const time = useGoalTime(linked)
+  const scheduled = useScheduledTimes(todayISO())
 
   async function toggleAchieved() {
     if (await toggleGoalAchieved(goal)) toast(`Ziel erreicht! 🏆${plusPoints(GOAL_POINTS)}`)
@@ -33,14 +37,6 @@ export default function GoalCard({ goal, tasks }: { goal: Goal; tasks: Task[] })
     setEditing(false)
   }
 
-  async function addLinkedTask(e: FormEvent) {
-    e.preventDefault()
-    if (!newTask.trim()) return
-    const t = newTask
-    setNewTask('')
-    await addTask({ title: t, priority: 2, goalId: goal.id })
-  }
-
   return (
     <li
       className={`group rounded-2xl p-4 shadow-sm ring-1 ${
@@ -55,14 +51,14 @@ export default function GoalCard({ goal, tasks }: { goal: Goal; tasks: Task[] })
         </span>
         <div className="min-w-0 flex-1">
           {editing ? (
-            <form onSubmit={saveTitle} className="flex gap-2">
+            <form onSubmit={saveTitle} className="flex flex-wrap gap-2">
               <input
                 autoFocus
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
                 aria-label="Titel des Ziels"
-                className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-800"
+                className="min-w-0 flex-[1_1_12rem] rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
               />
               <button className="rounded-lg bg-indigo-600 px-3 py-1 text-sm font-semibold text-white hover:bg-indigo-500">Speichern</button>
             </form>
@@ -76,6 +72,21 @@ export default function GoalCard({ goal, tasks }: { goal: Goal; tasks: Task[] })
                 ? `${done} von ${total} Aufgaben erledigt`
                 : 'Noch keine Aufgaben verknüpft'}
           </div>
+          {(time.planned > 0 || time.invested > 0) && (
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+              {time.planned > 0 && (
+                <span className="text-slate-600 dark:text-slate-300" title="Summe der Zeitblöcke aller Unteraufgaben im Kalender">
+                  🗓️ Dauer gesamt <strong className="tabular-nums">{formatDuration(time.planned)}</strong>
+                  {time.plannedOpen > 0 && time.plannedOpen < time.planned && <> · offen {formatDuration(time.plannedOpen)}</>}
+                </span>
+              )}
+              {time.invested > 0 && (
+                <span className="text-amber-700 dark:text-amber-400" title="Fokuszeit, die schon in die Unteraufgaben geflossen ist">
+                  ⏱️ investiert <strong className="tabular-nums">{formatDuration(time.invested)}</strong>
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <button
           onClick={toggleAchieved}
@@ -102,33 +113,18 @@ export default function GoalCard({ goal, tasks }: { goal: Goal; tasks: Task[] })
         <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-300">Alle Aufgaben erledigt – Ziel als erreicht markieren? 🎉</p>
       )}
 
+      {/* Unteraufgaben: gleiche Liste und Bearbeiten-Maske wie überall (Klick auf den Titel = bearbeiten) */}
       {!achieved && open.length > 0 && (
-        <ul className="mt-3 grid gap-1">
-          {open.map((t) => (
-            <li key={t.id} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={false}
-                onChange={() => toggleTask(t)}
-                aria-label={`${t.title} erledigen`}
-                className="size-4 cursor-pointer accent-indigo-600"
-              />
-              {t.title}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-3">
+          <TaskList tasks={open} empty="" compact hideGoal scheduled={scheduled} />
+        </div>
       )}
 
+      {/* Neue Unteraufgabe: dieselbe Maske wie „Neue Aufgabe“ – Enter legt sie an, danach steht sie oben zum Abhaken */}
       {!achieved && (
-        <form onSubmit={addLinkedTask} className="mt-3 flex gap-2">
-          <input
-            value={newTask}
-            onChange={(e) => setNewTask(e.target.value)}
-            placeholder="+ Aufgabe für dieses Ziel"
-            aria-label={`Aufgabe für Ziel ${goal.title} hinzufügen`}
-            className="min-w-0 flex-1 rounded-lg bg-slate-50 px-2 py-1.5 text-sm outline-none placeholder:text-slate-400 focus:ring-1 focus:ring-indigo-400 dark:bg-slate-800/60"
-          />
-        </form>
+        <div className="mt-3">
+          <TaskInput goalId={goal.id} />
+        </div>
       )}
 
       <div className="mt-2 flex justify-end gap-3 text-xs opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 max-md:opacity-100">

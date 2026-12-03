@@ -141,7 +141,7 @@ function FixCosts({ space, fixes, today, people, me }: { space: Pick<Space, 'id'
         </ul>
       )}
 
-      <form onSubmit={add} className="mt-3 grid gap-2">
+      <form onSubmit={add} className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
         <div className="flex flex-wrap gap-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="z. B. Miete" aria-label="Fixkosten: wofür" className={`${softField} min-w-0 flex-[2_1_9rem]`} />
           <input
@@ -213,7 +213,7 @@ function FixEditor({ item, people, me, onClose }: { item: BudgetItem; people: st
   }
 
   return (
-    <form onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && onClose()} className="grid gap-2 rounded-xl bg-indigo-50/50 p-2 ring-1 ring-indigo-200 dark:bg-indigo-500/10 dark:ring-indigo-500/30">
+    <form onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && onClose()} className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-xl bg-indigo-50/50 p-2 ring-1 ring-indigo-200 dark:bg-indigo-500/10 dark:ring-indigo-500/30">
       <div className="flex flex-wrap gap-2">
         <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Name" className={`${softField} min-w-0 flex-[2_1_9rem]`} />
         <input

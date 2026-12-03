@@ -72,7 +72,7 @@ export default function ExpensesPanel({
       {showStand && space.createdAt && <BudgetStand space={space as Space} people={people} me={me} expenses={expenses ?? []} />}
 
       {/* Neue Ausgabe */}
-      <form onSubmit={add} className={`${card} grid gap-2`}>
+      <form onSubmit={add} className={`${card} grid grid-cols-[minmax(0,1fr)] gap-2`}>
         <h2 className="font-semibold">Neue Ausgabe</h2>
         <div className="flex flex-wrap gap-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Wofür? z. B. Supermarkt" aria-label="Wofür" className={`${softField} min-w-0 flex-[2_1_10rem]`} />
@@ -87,7 +87,7 @@ export default function ExpensesPanel({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <CategorySelect value={effectiveCat} onChange={setCategory} />
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Datum" className={`${softField} !w-auto`} />
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Datum" className={`${softField} !w-auto min-w-0 max-w-full`} />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {people.length > 1 && <span className="mr-1 text-xs text-slate-500 dark:text-slate-400">Bezahlt von</span>}
@@ -225,7 +225,7 @@ function ExpenseEditor({ expense, people, me, onClose }: { expense: Expense; peo
   }
 
   return (
-    <form onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && onClose()} className="grid gap-2 rounded-xl bg-indigo-50/50 p-2 ring-1 ring-indigo-200 dark:bg-indigo-500/10 dark:ring-indigo-500/30">
+    <form onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && onClose()} className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-xl bg-indigo-50/50 p-2 ring-1 ring-indigo-200 dark:bg-indigo-500/10 dark:ring-indigo-500/30">
       <div className="flex flex-wrap gap-2">
         {!transfer && <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Wofür" className={`${softField} min-w-0 flex-[2_1_9rem]`} />}
         <input
@@ -236,7 +236,7 @@ function ExpenseEditor({ expense, people, me, onClose }: { expense: Expense; peo
           aria-label="Betrag in Euro"
           className={`${softField} flex-[1_1_5rem] text-right tabular-nums ${amount && !cents ? '!ring-rose-400' : ''}`}
         />
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Datum" className={`${softField} !w-auto`} />
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Datum" className={`${softField} !w-auto min-w-0 max-w-full`} />
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
         {(transfer || people.length > 1) && (transfer ? 'Von' : 'Bezahlt von')}
