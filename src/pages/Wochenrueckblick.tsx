@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import { useToast } from '../components/Toast'
 import WeekFocus from '../components/WeekFocus'
+import PatternsCard from '../components/PatternsCard'
 import { db, type Task, type WeekReview } from '../db'
 import { addDays, formatDayShort, isoWeekNumber, localDateOf, todayISO } from '../lib/date'
 import { useGame } from '../lib/gameContext'
@@ -202,6 +203,7 @@ export default function Wochenrueckblick() {
           <Next onClick={() => setStep(1)} />
         </section>
       )}
+      {step === 0 && <PatternsCard tasks={mine} today={today} className="mt-4" />}
 
       {step === 1 && (
         <section className={card}>

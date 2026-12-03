@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import YearHeatmap from '../components/YearHeatmap'
+import PatternsCard from '../components/PatternsCard'
 import { BadgeGrid, HabitRates, LevelCard, PointsBySource } from '../components/StatsExtras'
 import { db } from '../db'
 import { addDays, todayISO } from '../lib/date'
@@ -84,6 +85,8 @@ export default function Statistik() {
           </div>
         ))}
       </dl>
+
+      <PatternsCard tasks={tasks} today={today} className="mt-6" />
 
       {/* Punkte der letzten 14 Tage */}
       <section className="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">

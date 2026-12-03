@@ -18,6 +18,7 @@ import { matchesArea, useAreaFilter } from '../lib/area'
 import { moduleOn, useModules } from '../lib/modules'
 import PageHeader from '../components/PageHeader'
 import FrogRow from '../components/FrogRow'
+import AutoPlan from '../components/AutoPlan'
 import TaskInput from '../components/TaskInput'
 import TaskList from '../components/TaskList'
 import WeekFocus from '../components/WeekFocus'
@@ -187,8 +188,11 @@ export default function Heute() {
         </section>
 
         <section className="lg:sticky lg:top-6">
-          <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="font-semibold">Tagesplan</h2>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-semibold">
+              Tagesplan
+              {blocks && allTasks && <AutoPlan today={today} open={openTasks} blocks={blocks} allTasks={myTasks} />}
+            </h2>
             <span className="text-xs text-slate-500 dark:text-slate-400" title="Aufgaben hierher ziehen (am Handy: lange drücken) oder auf den Kalender-Knopf einer Aufgabe tippen">
               Klicken = neuer Block · Aufgaben hierher ziehen
             </span>
